@@ -41,13 +41,14 @@ QQ 客户端(NTQQ)  ──注入──▶  OneBot 协议端  ──反向 WebSoc
 │  ├─ 02-install.md          从零安装（含国内镜像）
 │  ├─ 03-pitfalls.md         实测踩坑记录（技术向，不含对话内容）
 │  ├─ 04-licensing.md        第三方许可证清单与分发边界
+│  ├─ journal/               9 篇脱敏技术笔记（启动/权限/token/群聊/锁…）
 │  └─ demo/                  构造的交互示例（非真实记录）
 ├─ scripts/
 │  ├─ launch/                启动脚本（纯 ASCII + CRLF）
 │  ├─ preflight.ps1          提交前自检：密钥 / 号码 / 大文件 / 禁用路径
 │  └─ redact.ps1             把文档脱敏后再落盘（不原地改）
-├─ patches/                  本机对第三方框架的改动，只存 git diff
-├─ tools/                    自建运维/测试脚本的索引（脚本本体按需加入）
+├─ patches/astrbot/          对 AstrBot 4.29.4 的 7 个补丁（diff，不含上游代码）
+├─ tools/                    自建脚本：体检 / 用量 / 历史窗口 / 清理 / 语音 / 跑批
 └─ config/                   配置模板（全部占位，不含真实值）
 ```
 

@@ -60,9 +60,9 @@ foreach ($f in $files) {
 }
 
 # ---------- 3. 文本内容扫描 ----------
-$textExt = @('.md','.txt','.ps1','.json','.bat','.cmd','.yml','.yaml','.py','.js','.example')
+$textExt = @('.md','.txt','.ps1','.json','.bat','.cmd','.yml','.yaml','.py','.js','.example','.patch','.diff')
 # 已知安全的长数字（代码页、端口上限、常见分片大小等），避免误报
-$safeNumbers = @('65001','65535','32767','32768','16384','8192','4096','2048','1024','1048576')
+$safeNumbers = @('65001','65535','32767','32768','16384','8192','4096','2048','1024','1048576','10054')
 $patterns = @(
     @{ name = '疑似 API Key (sk-)';      re = 'sk-[A-Za-z0-9_\-]{16,}' },
     @{ name = '疑似口令/密钥赋值';        re = '(?i)(api[_-]?key|secret|token|password|passwd|pwd)\s*[:=]\s*["'']?[A-Za-z0-9_\-\.@#\$%]{8,}' },
