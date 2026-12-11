@@ -31,9 +31,10 @@ function Hit($msg)  { $script:hits++; Write-Host "  [HIT ] $msg" -ForegroundColo
 Write-Host "== preflight: $RepoRoot" -ForegroundColor Cyan
 
 # ---------- 1. 排除目录（与 .gitignore 对应） ----------
+# 只列「仓库里不该出现」的通用目录名；不要放 AstrBot / SnowLuma 这类字样——
+# PowerShell 的 -contains 大小写不敏感，会把 patches/astrbot/ 一起漏掉（踩过）。
 $skipDirs = @('.git','data','plugin_data','logs','node_modules','__pycache__','.venv','venv',
-              'runtime','downloads','gpt-sovits','AstrBot','SnowLuma','backup','tmp','参考',
-              '导出-她的表情库','uv','installer-peek')
+              'runtime','downloads','backup','tmp','uv','installer-peek')
 
 $files = Get-ChildItem -LiteralPath $RepoRoot -Recurse -File -Force -ErrorAction SilentlyContinue |
     Where-Object {
@@ -86,9 +87,12 @@ foreach ($f in $files) {
     $raw = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
     if ($null -eq $raw) { continue }
     $lines = $raw -split "`r?`n"
+    # 补丁文件的头部元数据（git 模式号、blob 哈希）不是内容，跳过，免得误报
+    $isDiff = $f.Extension.ToLower() -in @('.patch','.diff')
 
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
+        if ($isDiff -and $line -match '^(diff --git |index |new file mode |deleted file mode |old mode |new mode |similarity index |rename )') { continue }
         foreach ($p in $patterns) {
             $m = [regex]::Match($line, $p.re)
             if ($m.Success) {
