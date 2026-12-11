@@ -1,0 +1,57 @@
+{
+  "_comment": "配置模板 · 全部为占位值，复制为 AstrBot/data/cmd_config.json 后逐项替换。字段名以你所装版本为准，本文件只示意关键项。",
+  "_warning": "永远不要把带真实 Key / 口令的文件提交到仓库；本文件用 ${ENV} 占位。",
+
+  "platform": [
+    {
+      "id": "onebot-main",
+      "type": "aiocqhttp",
+      "enable": true,
+      "ws_reverse_host": "127.0.0.1",
+      "ws_reverse_port": 6199
+    }
+  ],
+
+  "provider": [
+    {
+      "id": "llm-main",
+      "type": "openai_chat_completion",
+      "api_base": "https://api.deepseek.com/v1",
+      "api_key": "${LLM_API_KEY}",
+      "model": "<your-model-name>",
+      "modalities": ["text", "image"]
+    }
+  ],
+
+  "provider_settings": {
+    "max_turns": 16,
+    "_comment": "历史按轮重发，-1/无上限会让每轮 token 暴涨；16 是实测折中。"
+  },
+
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 6185,
+    "username": "<your-admin-name>",
+    "password": "${DASHBOARD_PASSWORD}",
+    "_comment": "host 不要留 0.0.0.0；密码不要用默认值。"
+  },
+
+  "platform_settings": {
+    "segmented_reply": {
+      "enable": true,
+      "interval": "1.5,2.6",
+      "words_count_threshold": 2000,
+      "split_mode": "regex",
+      "regex": ".*?[。？！~…]+|.+$",
+      "_comment": "字数 > 阈值整条发；≤ 阈值按正则拆句。阈值越小分条越多。"
+    }
+  },
+
+  "wake_prefix": ["/"],
+  "tts": {
+    "enable": false,
+    "provider": "http",
+    "base_url": "http://127.0.0.1:9880",
+    "_comment": "本地 TTS 首次加载慢，超时给足；语音失败时正文仍应发出。"
+  }
+}

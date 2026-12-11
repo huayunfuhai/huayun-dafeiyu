@@ -1,0 +1,100 @@
+# ============================================================
+#  huayun-companion · 提交红线
+#  原则：运行数据、密钥、第三方二进制、模型、聊天记录 一律不进仓库
+# ============================================================
+
+# ---------- 运行数据 / 数据库 ----------
+data/
+**/plugin_data/
+**/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+logs/
+**/logs/
+*.log
+*.jsonl
+
+# ---------- 模型与媒体权重 ----------
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.wav
+*.mp3
+*.flac
+*.mp4
+*.mkv
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+!docs/**/*.png
+
+# ---------- 二进制与包 ----------
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.whl
+*.exe
+*.msi
+*.dll
+*.so
+*.dylib
+*.node
+*.pyz
+
+# ---------- 第三方组件（各自许可证禁止或不必要在本仓库分发） ----------
+AstrBot/
+SnowLuma/
+gpt-sovits/
+runtime/
+downloads/
+backup/
+tmp/
+参考/
+tools/uv/
+tools/installer-peek/
+导出-*/
+
+# ---------- 本机敏感名单 / 脱敏映射（只留在本地） ----------
+scripts/blocklist.local.txt
+scripts/redact-map.local.json
+**/*.local.json
+**/*.local.txt
+.env
+.env.*
+!.env.example
+secrets*
+*_secret*
+credentials*
+
+# ---------- 本机备份 ----------
+*.bak
+*.bak-*
+*.bak_*
+*.orig
+*.tmp
+~$*
+
+# ---------- 通用 ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+node_modules/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
