@@ -1,0 +1,34 @@
+diff --git a/astrbot/core/zip_updater.py b/astrbot/core/zip_updater.py
+index 2030053..1a262e6 100644
+--- a/astrbot/core/zip_updater.py
++++ b/astrbot/core/zip_updater.py
+@@ -154,7 +154,7 @@ class _RepoZipUpdater:
+         返回一个列表，每个元素是一个字典，包含版本号、发布时间、更新内容、commit hash等信息。
+         """
+         try:
+-            async with self._create_httpx_client() as client:
++            async with self._create_httpx_client(timeout=8.0) as client:
+                 response = await client.get(url)
+                 response.raise_for_status()
+                 result = response.json()
+diff --git a/astrbot/dashboard/api/updates.py b/astrbot/dashboard/api/updates.py
+index 0fa503e..45b4ac5 100644
+--- a/astrbot/dashboard/api/updates.py
++++ b/astrbot/dashboard/api/updates.py
+@@ -80,6 +80,16 @@ async def _run(operation) -> JSONResponse:
+         return _service_response(result)
+     except UpdateServiceError as exc:
+         return _service_error(exc)
++    except Exception as exc:  # local patch: never let update checks kill the process
++        logger.error(f"Dashboard update operation failed: {exc}", exc_info=True)
++        return JSONResponse(
++            {
++                "status": "error",
++                "message": "An internal error has occurred.",
++                "data": None,
++            },
++            status_code=200,
++        )
+ 
+ 
+ @router.get("/updates/check")

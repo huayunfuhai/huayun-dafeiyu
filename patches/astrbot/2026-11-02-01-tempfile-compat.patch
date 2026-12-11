@@ -1,0 +1,73 @@
+diff --git a/astrbot/__init__.py b/astrbot/__init__.py
+index c40b8fe..a4c8083 100644
+--- a/astrbot/__init__.py
++++ b/astrbot/__init__.py
+@@ -1,4 +1,7 @@
+ import logging
+ 
++# Local patch: make tempfile.mkdtemp usable on this host (see module docstring).
++import astrbot.tempfile_compat  # noqa: F401
++
+ __version__ = "4.29.4"
+ logger = logging.getLogger("astrbot")
+diff --git a/astrbot/tempfile_compat.py b/astrbot/tempfile_compat.py
+new file mode 100644
+index 0000000..4067b98
+--- /dev/null
++++ b/astrbot/tempfile_compat.py
+@@ -0,0 +1,55 @@
++"""Local compatibility patch for ``tempfile.mkdtemp`` on this Windows host.
++
++``tempfile.mkdtemp`` creates the directory with mode ``0o700``. On this machine
++such a directory is inaccessible to its own creator: every following ``mkdir``,
++``listdir`` or ``rmtree`` inside it fails with ``WinError 5`` (access denied),
++which breaks plugin upload/install and any other workflow that stages files in a
++temporary directory. ``os.makedirs`` uses the default permissions and works, so
++``mkdtemp`` (and therefore ``tempfile.TemporaryDirectory``) is redirected here.
++
++Importing this module applies the patch; importing it twice is harmless.
++"""
++
++import os
++import tempfile
++
++_PATCHED = False
++
++
++def _safe_mkdtemp(
++    suffix: str | None = None,
++    prefix: str | None = None,
++    dir: str | None = None,
++) -> str:
++    """Create a uniquely named temporary directory with default permissions.
++
++    Args:
++        suffix: Optional trailing part of the directory name.
++        prefix: Optional leading part of the directory name, ``"tmp"`` by default.
++        dir: Optional parent directory, the system temp directory by default.
++
++    Returns:
++        Absolute path of the created directory.
++    """
++    base = os.fspath(dir if dir is not None else tempfile.gettempdir())
++    name_prefix = "tmp" if prefix is None else prefix
++    name_suffix = "" if suffix is None else suffix
++    while True:
++        candidate = os.path.join(base, f"{name_prefix}{os.urandom(4).hex()}{name_suffix}")
++        try:
++            os.makedirs(candidate, exist_ok=False)
++        except FileExistsError:
++            continue
++        return os.path.abspath(candidate)
++
++
++def apply() -> None:
++    """Redirect ``tempfile.mkdtemp`` to a permission-safe implementation."""
++    global _PATCHED
++    if _PATCHED:
++        return
++    tempfile.mkdtemp = _safe_mkdtemp
++    _PATCHED = True
++
++
++apply()

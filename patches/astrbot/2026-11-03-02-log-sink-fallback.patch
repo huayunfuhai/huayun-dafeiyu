@@ -1,0 +1,38 @@
+diff --git a/astrbot/core/log.py b/astrbot/core/log.py
+index a6b7e33..e0a06a2 100644
+--- a/astrbot/core/log.py
++++ b/astrbot/core/log.py
+@@ -662,20 +662,23 @@ class LogManager:
+         logging_level_name = logging.getLevelName(level)
+         if isinstance(logging_level_name, int):
+             logging_level_name = "INFO"
+-        return _loguru.add(
+-            file_path,
+-            level=logging_level_name,
+-            format=(
++        sink_options = {
++            "level": logging_level_name,
++            "format": (
+                 "[{time:YYYY-MM-DD HH:mm:ss.SSS}] {extra[plugin_tag]} "
+                 "[{extra[short_levelname]}]{extra[astrbot_version_tag]} "
+                 "[{extra[source_file]}:{extra[source_line]}]{extra[trace_tag]}: {message}"
+             ),
+-            encoding="utf-8",
+-            rotation=rotation,
+-            retention=retention,
+-            enqueue=True,
+-            filter=lambda record: not record["extra"].get("is_trace", False),
+-        )
++            "encoding": "utf-8",
++            "rotation": rotation,
++            "retention": retention,
++            "filter": lambda record: not record["extra"].get("is_trace", False),
++        }
++        try:
++            return _loguru.add(file_path, enqueue=True, **sink_options)
++        except PermissionError:
++            # Some restricted environments deny the queue used by enqueue=True.
++            return _loguru.add(file_path, enqueue=False, **sink_options)
+ 
+     @classmethod
+     def configure_logger(

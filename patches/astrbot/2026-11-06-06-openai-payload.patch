@@ -1,0 +1,138 @@
+diff --git a/astrbot/core/provider/sources/openai_source.py b/astrbot/core/provider/sources/openai_source.py
+index 1ab1b47..2c82f20 100644
+--- a/astrbot/core/provider/sources/openai_source.py
++++ b/astrbot/core/provider/sources/openai_source.py
+@@ -45,6 +45,100 @@ from ..register import register_provider_adapter
+ from .request_retry import retry_provider_request
+ 
+ 
++def _strip_historical_images(context_query: list) -> list:
++    """Keep image pixels only in the newest message that still carries any.
++
++    历史里的图片会随对话窗口每轮重发（每张约 1024 token），而模型并不需要
++    重看旧图；同时 DeepSeek 规定 ``assistant`` / ``system`` 消息里的图片会 400。
++    这里把非最新消息里的 ``image_url`` 块换成一行占位文字，只保留最近一处的
++    原图（通常是本轮用户刚发的那张）。
++    """
++    try:
++        keep_index = None
++        for index in range(len(context_query) - 1, -1, -1):
++            message = context_query[index]
++            if not isinstance(message, dict) or message.get("role") != "user":
++                continue
++            content = message.get("content")
++            if isinstance(content, list) and any(
++                    isinstance(part, dict) and part.get("type") == "image_url" for part in content):
++                keep_index = index
++                break
++        if keep_index is None:
++            return context_query
++        changed = False
++        result = []
++        for index, message in enumerate(context_query):
++            if not isinstance(message, dict):
++                result.append(message)
++                continue
++            content = message.get("content")
++            if not isinstance(content, list) or index == keep_index:
++                result.append(message)
++                continue
++            replaced = []
++            dropped = 0
++            for part in content:
++                if isinstance(part, dict) and part.get("type") == "image_url":
++                    dropped += 1
++                    replaced.append({"type": "text", "text": "[历史图片已省略]"})
++                else:
++                    replaced.append(part)
++            if dropped:
++                changed = True
++                result.append({**message, "content": replaced})
++            else:
++                result.append(message)
++        return result if changed else context_query
++    except Exception as error:  # noqa: BLE001 - never break a model call
++        logger.warning("[PayloadProbe] 历史图片清理失败 error_type=%s", type(error).__name__)
++        return context_query
++
++
++def _strip_dsml_markup(text: str) -> str:
++    """Remove leftover DeepSeek DSML tool-call markup from visible text.
++
++    deepseek-flash 用 ``<｜｜DSML｜｜...>`` 这类标记表达工具调用意图。若 provider
++    没能把它解析成 ``tool_calls``，标记就会原样出现在正文里（实测用户看到
++    了 `<｜｜DSML｜｜ calls>`）。这里只清理这种协议片段，正文其它内容不动。
++    """
++    if not isinstance(text, str) or "DSML" not in text:
++        return text
++    cleaned = re.sub(r"<｜｜DSML｜｜[^>]*>", "", text)
++    cleaned = re.sub(r"</?｜｜DSML｜｜[^>]*>", "", cleaned)
++    cleaned = re.sub(r"｜｜DSML｜｜[A-Za-z_]*", "", cleaned)
++    return cleaned
++
++
++def _probe_payload_size(payloads: dict, extra_body: dict | None = None) -> None:
++    """临时诊断：打印真正发往模型的请求体量（排查 token 消耗用）。
++
++    记录对话条数与字符数、工具定义条数与字符数、图片块数、整体字符数。
++    `tools` 在默认参数之外，会被搬进 ``extra_body``，所以必须一起统计，
++    否则会误报 tools=0（实际是发出去了的）。
++    排查结束后应删除本函数及调用点。
++    """
++    try:
++        import json as _json
++
++        messages = payloads.get("messages") or []
++        extra_body = extra_body or {}
++        tools = payloads.get("tools") or extra_body.get("tools") or []
++        images = 0
++        for message in messages:
++            content = message.get("content") if isinstance(message, dict) else None
++            if isinstance(content, list):
++                images += sum(1 for part in content
++                              if isinstance(part, dict) and part.get("type") == "image_url")
++        logger.info(
++            "[PayloadProbe] messages=%d/%d tools=%d/%d images=%d total=%d",
++            len(messages), len(_json.dumps(messages, ensure_ascii=False)),
++            len(tools), len(_json.dumps(tools, ensure_ascii=False)),
++            images, len(_json.dumps(payloads, ensure_ascii=False)))
++    except Exception as error:  # noqa: BLE001 - diagnostics must never break the call
++        logger.warning("[PayloadProbe] 记录失败 error_type=%s", type(error).__name__)
++
++
+ @register_provider_adapter(
+     "openai_chat_completion",
+     "OpenAI API Chat Completion 提供商适配器",
+@@ -567,6 +661,9 @@ class ProviderOpenAIOfficial(Provider):
+ 
+         self._sanitize_assistant_messages(payloads)
+ 
++        # 临时诊断（token 排查用）：记录真正发出去的请求体量。
++        _probe_payload_size(payloads, extra_body)
++
+         completion = await retry_provider_request(
+             "OpenAI",
+             lambda: self.client.chat.completions.create(
+@@ -872,6 +969,11 @@ class ProviderOpenAIOfficial(Provider):
+             completion_text = re.sub(
+                 r"</(?:think|thinking)>\s*$", "", completion_text
+             ).strip()
++            # DeepSeek V4 系会用自家 DSML 标记表达"想调用工具"。当工具调用的
++            # 结果没有被 provider 解析成 tool_calls 时，这段标记会原样留在正文里
++            # （实测用户看到了 `<｜｜DSML｜｜ calls>`）。这里把残留标记抹掉，
++            # 避免这种协议噪声出现在聊天里。
++            completion_text = _strip_dsml_markup(completion_text).strip()
+             llm_response.result_chain = MessageChain().message(completion_text)
+         elif refusal := getattr(choice.message, "refusal", None):
+             refusal_text = self._normalize_content(refusal)
+@@ -997,6 +1099,10 @@ class ProviderOpenAIOfficial(Provider):
+         if self._context_contains_image(context_query):
+             context_query = await self._materialize_context_image_parts(context_query)
+ 
++        # 只让"最近一次带图的消息"保留图片像素：历史里的图片会被每轮重发，
++        # 每张约 1024 token，且 DeepSeek 明确拒绝 assistant/system 里的图片。
++        context_query = _strip_historical_images(context_query)
++
+         model = model or self.get_model()
+ 
+         payloads = {"messages": context_query, "model": model}

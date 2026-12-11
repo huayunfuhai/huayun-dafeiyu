@@ -1,0 +1,47 @@
+diff --git a/astrbot/core/utils/message_send_policy.py b/astrbot/core/utils/message_send_policy.py
+new file mode 100644
+index 0000000..83db327
+--- /dev/null
++++ b/astrbot/core/utils/message_send_policy.py
+@@ -0,0 +1,41 @@
++"""Compatibility shim for the message send policy helpers.
++
++Local patch: some third-party plugins import
++``astrbot.core.utils.message_send_policy`` (``should_suppress_event_send`` and
++``SUPPRESSED_TOOL_RESULT``), which does not exist in AstrBot 4.29.x. This module
++provides a conservative implementation so those plugins can load.
++
++The default behaviour is "never suppress", which matches the behaviour of older
++AstrBot releases. A caller may still suppress a send explicitly by setting the
++``suppress_event_send`` extra on the event.
++"""
++
++from __future__ import annotations
++
++from typing import Any
++
++__all__ = ["SUPPRESSED_TOOL_RESULT", "should_suppress_event_send"]
++
++# Returned to the model when a tool result must not be forwarded to the chat.
++SUPPRESSED_TOOL_RESULT = "该结果已通过其他方式发送，本条不再重复转发。"
++
++_EVENT_EXTRA_KEY = "suppress_event_send"
++
++
++def should_suppress_event_send(event: Any) -> bool:
++    """Report whether plugin-initiated sends should be suppressed for the event.
++
++    Args:
++        event: The AstrBot message event, or ``None``.
++
++    Returns:
++        ``True`` only when the event explicitly opts into suppression through the
++        ``suppress_event_send`` extra; otherwise ``False``.
++    """
++    if event is None:
++        return False
++    try:
++        return bool(event.get_extra(_EVENT_EXTRA_KEY, False))
++    except Exception:
++        # Older event objects may not expose get_extra; default to allowing sends.
++        return False

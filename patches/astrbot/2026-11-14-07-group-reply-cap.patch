@@ -1,0 +1,30 @@
+diff --git a/astrbot/core/pipeline/result_decorate/stage.py b/astrbot/core/pipeline/result_decorate/stage.py
+index 892095e..9d8731f 100644
+--- a/astrbot/core/pipeline/result_decorate/stage.py
++++ b/astrbot/core/pipeline/result_decorate/stage.py
+@@ -264,6 +264,25 @@ class ResultDecorateStage(Stage):
+                         else:
+                             # 非 Plain 类型的消息段不分段
+                             new_chain.append(comp)
++                    # 2026-11-14（本部署补丁，用户定）：「群聊回复条数不超过两条」。
++                    # 上面的分段按句号切，4 句话就会连发 3–4 条消息，群里看着像刷屏。
++                    # 这里只动群聊：第 2 条之后的句子并回第 2 条，最多两个气泡。
++                    if event.get_group_id():
++                        plain_indexes = [
++                            index
++                            for index, comp in enumerate(new_chain)
++                            if isinstance(comp, Plain)
++                        ]
++                        if len(plain_indexes) > 2:
++                            merged = "".join(
++                                new_chain[index].text for index in plain_indexes[1:]
++                            ).strip()
++                            new_chain[plain_indexes[1]] = Plain(merged)
++                            for index in reversed(plain_indexes[2:]):
++                                del new_chain[index]
++                            logger.info(
++                                f"Group reply segmented into at most 2 bubbles: {event.get_group_id()}",
++                            )
+                     result.chain = new_chain
+ 
+             # TTS

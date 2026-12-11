@@ -1,0 +1,141 @@
+diff --git a/astrbot/core/star/star_manager.py b/astrbot/core/star/star_manager.py
+index df2c5e1..37b7ac6 100644
+--- a/astrbot/core/star/star_manager.py
++++ b/astrbot/core/star/star_manager.py
+@@ -1667,9 +1667,13 @@ class PluginManager:
+         async with self._pm_lock:
+             temp_root = Path(get_astrbot_system_tmp_path())
+             temp_root.mkdir(parents=True, exist_ok=True)
+-            with tempfile.TemporaryDirectory(
+-                dir=temp_root, prefix=".plugin-install-"
+-            ) as staging_dir:
++            # 本地补丁：Windows 上 mkdtemp 会以 0o700 建目录，受限令牌无法写入，
++            # 因此改用默认权限的普通目录，并在结束后手动清理。
++            staging_dir = Path(temp_root) / (
++                f".plugin-install-{os.urandom(4).hex()}"
++            )
++            os.makedirs(staging_dir, exist_ok=True)
++            try:
+                 plugin_path = await self._updater.install(
+                     repo_url,
+                     proxy,
+@@ -1679,6 +1683,8 @@ class PluginManager:
+                 return await self._install_plugin_from_directory(
+                     plugin_path, ignore_version_check=ignore_version_check
+                 )
++            finally:
++                remove_dir(str(staging_dir))
+ 
+     async def inspect_plugin_repository(
+         self,
+diff --git a/astrbot/core/star/updater.py b/astrbot/core/star/updater.py
+index 37cb0ce..1ab7511 100644
+--- a/astrbot/core/star/updater.py
++++ b/astrbot/core/star/updater.py
+@@ -31,6 +31,51 @@ PLUGIN_METADATA_MAX_BYTES = 1024 * 1024
+ PLUGIN_REPOSITORY_TIMEOUT_SECONDS = 15
+ PLUGIN_GIT_CLONE_TIMEOUT_SECONDS = 180
+ 
++# 本地补丁：GitHub 在本机被解析到 127.0.0.1，插件安装/更新默认走该镜像前缀。
++GITHUB_MIRROR_PREFIX = "https://ghfast.top"
++_GITHUB_HOSTS = ("github.com", "raw.githubusercontent.com", "codeload.github.com")
++
++
++def _is_github_url(url: str) -> bool:
++    """Return True when the URL points at a GitHub-hosted resource."""
++    lowered = str(url or "").lower()
++    return any(host in lowered for host in _GITHUB_HOSTS)
++
++
++def _resolve_mirror_proxy(proxy: str, url: str) -> str:
++    """Fall back to the configured mirror when no proxy is supplied for GitHub."""
++    normalized = str(proxy or "").strip().removesuffix("/")
++    if normalized:
++        return normalized
++    return GITHUB_MIRROR_PREFIX if _is_github_url(url) else ""
++
++
++def _mirror_download_url(url: str, proxy: str) -> str:
++    """Prefix a direct GitHub download URL with the mirror when one is active."""
++    normalized = str(proxy or "").strip().removesuffix("/")
++    if not normalized or not _is_github_url(url):
++        return url
++    if url.startswith(f"{normalized}/"):
++        return url
++    return f"{normalized}/{url}"
++
++
++def _looks_like_archive_url(url: str) -> bool:
++    """Return True when the URL already points at a source archive.
++
++    本地补丁：仓库主页地址不能被当成压缩包直链下载，否则拿到的是网页。
++    """
++    lowered = str(url or "").lower()
++    if not lowered:
++        return False
++    return (
++        lowered.endswith(".zip")
++        or lowered.endswith(".tar.gz")
++        or lowered.endswith(".tgz")
++        or "/archive/" in lowered
++        or "codeload.github.com" in lowered
++    )
++
+ __all__ = ["PLUGIN_METADATA_FILENAMES"]
+ 
+ 
+@@ -144,7 +189,7 @@ class _PluginUpdater(_RepoZipUpdater):
+                 metadata = self.inspect_plugin_directory(checkout_path)["metadata"]
+         else:
+             source = GitHubRepository.parse(normalized_url)
+-            proxy = proxy.strip().removesuffix("/")
++            proxy = _resolve_mirror_proxy(proxy, normalized_url)
+             async with self._create_httpx_client(
+                 timeout=PLUGIN_REPOSITORY_TIMEOUT_SECONDS
+             ) as client:
+@@ -225,13 +270,21 @@ class _PluginUpdater(_RepoZipUpdater):
+         """
+         normalized_url = normalize_repository_url(repo_url)
+         repository = parse_repository_url(normalized_url)
++        proxy = _resolve_mirror_proxy(proxy, normalized_url)
+         repo_name = self._format_name(repository.name)
+         plugin_path = str(target_dir or Path(self.plugin_store_path) / repo_name)
+         if os.path.exists(plugin_path):
+             raise Exception(f"安装失败：目录 {repo_name} 已存在。")
++        if download_url and not _looks_like_archive_url(download_url):
++            logger.info(
++                f"Ignoring non-archive download URL for {repo_name}: {download_url}; "
++                "building the source archive from the repository instead."
++            )
++            download_url = ""
+         if download_url:
+-            logger.info(f"Downloading plugin archive for {repo_name}: {download_url}")
+-            await self._download_file(download_url, plugin_path + ".zip")
++            mirrored_url = _mirror_download_url(download_url, proxy)
++            logger.info(f"Downloading plugin archive for {repo_name}: {mirrored_url}")
++            await self._download_file(mirrored_url, plugin_path + ".zip")
+         elif repository.transport == "git":
+             try:
+                 await self._clone_repository(normalized_url, plugin_path)
+@@ -289,11 +342,19 @@ class _PluginUpdater(_RepoZipUpdater):
+         )
+         normalized_url = normalize_repository_url(repo_url) if repo_url else ""
+         repository = parse_repository_url(normalized_url) if normalized_url else None
++        if download_url and not _looks_like_archive_url(download_url):
++            logger.info(
++                f"Ignoring non-archive update URL for {plugin.name}: {download_url}; "
++                "building the source archive from the repository instead."
++            )
++            download_url = ""
+         if download_url:
++            proxy = _resolve_mirror_proxy(proxy, repo_url or download_url)
++            mirrored_update_url = _mirror_download_url(download_url, proxy)
+             logger.info(
+-                f"Downloading plugin update archive for {plugin.name}: {download_url}"
++                f"Downloading plugin update archive for {plugin.name}: {mirrored_update_url}"
+             )
+-            await self._download_file(download_url, plugin_path + ".zip")
++            await self._download_file(mirrored_update_url, plugin_path + ".zip")
+         elif repository and repository.transport == "git":
+             ensure_dir(self.plugin_store_path)
+             with tempfile.TemporaryDirectory(

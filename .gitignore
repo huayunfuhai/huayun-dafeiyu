@@ -53,17 +53,19 @@ logs/
 *.pyz
 
 # ---------- 第三方组件（各自许可证禁止或不必要在本仓库分发） ----------
-AstrBot/
-SnowLuma/
-gpt-sovits/
-runtime/
-downloads/
-backup/
-tmp/
-参考/
-tools/uv/
-tools/installer-peek/
-导出-*/
+# 注意：这些规则用 / 锚定在仓库根目录，否则在 Windows 上（core.ignorecase=true）
+# 会连 patches/astrbot/ 这种同名子目录一起忽略掉（踩过一次）。
+/AstrBot/
+/SnowLuma/
+/gpt-sovits/
+/runtime/
+/downloads/
+/backup/
+/tmp/
+/参考/
+/tools/uv/
+/tools/installer-peek/
+/导出-*/
 
 # ---------- 本机敏感名单 / 脱敏映射（只留在本地） ----------
 scripts/blocklist.local.txt
