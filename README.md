@@ -41,7 +41,7 @@ QQ 客户端(NTQQ)  ──注入──▶  OneBot 协议端  ──反向 WebSoc
 │  ├─ 02-install.md          从零安装（含国内镜像）
 │  ├─ 03-pitfalls.md         实测踩坑记录（技术向，不含对话内容）
 │  ├─ 04-licensing.md        第三方许可证清单与分发边界
-│  ├─ journal/               9 篇脱敏技术笔记（启动/权限/token/群聊/锁…）
+│  ├─ journal/               10 篇脱敏技术笔记（启动/权限/token/群聊/锁/去二创化…）
 │  └─ demo/                  构造的交互示例（非真实记录）
 ├─ scripts/
 │  ├─ launch/                启动脚本（纯 ASCII + CRLF）
