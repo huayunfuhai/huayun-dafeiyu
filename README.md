@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| 仓库状态 | 私有 · 自用版本管理 |
+| 仓库状态 | 公开 · 部署记录与运维手册 |
 | 目标环境 | Windows 10/11 x64 · 普通（非管理员）账户 |
 | 框架 | AstrBot `4.29.4`（AGPL-3.0）|
 | 协议端 | 第三方 OneBot v11 实现（源码可见·非商用 EULA）|
@@ -111,10 +111,9 @@ QQ 客户端(NTQQ) ──注入──▶ OneBot 协议端 ──反向 WebSocket
 
 1. 装 Python 3.12 便携版到 `%DEPLOY_ROOT%\runtime\pythons\`；
 2. 按官方渠道取框架与协议端（**本仓库不提供下载**），解到 `%DEPLOY_ROOT%`；
-3. 装依赖走国内源（清华 pypi、GitHub 镜像前缀）；
-4. 用 `config/cmd_config.example.json` 生成自己的配置，**Key 走环境变量**；
-5. 在框架后台装上面那 6 个插件（插件市场，失败先切镜像源）；
-6. 启动 `scripts/launch/0-start-all.bat`，验证：协议端 `connected`、WebUI 能登录、私聊一条能回。
+3. 用 `config/cmd_config.example.json` 生成自己的配置，**Key 走环境变量**；
+4. 在框架后台装上面那 6 个插件；
+5. 启动 `scripts/launch/0-start-all.bat`，验证：协议端 `connected`、WebUI 能登录、私聊一条能回。
 
 ## 6. 本仓库包含 / 不包含
 
@@ -131,7 +130,7 @@ QQ 客户端(NTQQ) ──注入──▶ OneBot 协议端 ──反向 WebSocket
 | 想知道 | 去哪 |
 |---|---|
 | 端口、拓扑、配置在哪个文件 | [01-architecture](docs/01-architecture.md) |
-| 从零怎么装、镜像怎么填 | [02-install](docs/02-install.md) |
+| 从零怎么装、要装哪些组件 | [02-install](docs/02-install.md) |
 | 出问题先查什么 | [03-pitfalls](docs/03-pitfalls.md) · [journal/](docs/journal/) |
 | 哪些东西不能上传、为什么 | [04-licensing](docs/04-licensing.md) |
 | 改完怎么提交 | [05-workflow](docs/05-workflow.md) |

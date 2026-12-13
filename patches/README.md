@@ -29,7 +29,7 @@ git apply ../patches/astrbot/2026-11-03-02-log-sink-fallback.patch
 | `2026-11-02-01-tempfile-compat.patch` | `astrbot/__init__.py`、`astrbot/tempfile_compat.py`（新增） | `mkdtemp` 用 `0o700` 建目录，在受限令牌下连创建者都进不去（`WinError 5`）；换成 `os.makedirs` 实现，一处覆盖 14 个调用点 |
 | `2026-11-03-02-log-sink-fallback.patch` | `astrbot/core/log.py` | loguru `enqueue=True` 依赖命名管道，被拒时退回同步写，避免日志只进内存、文件一直空 |
 | `2026-11-03-03-message-send-policy.patch` | `astrbot/core/utils/message_send_policy.py`（新增） | 4.29.4 缺这个模块，按新版规范写的插件会 `No module named ...` 加载失败；补一份兼容实现 |
-| `2026-11-03-04-plugin-mirror.patch` | `astrbot/core/star/updater.py`、`star_manager.py` | 插件安装/更新对 GitHub 地址自动加镜像前缀；区分「仓库主页」与「压缩包直链」；暂存目录改用 `makedirs` |
+| `2026-11-03-04-plugin-mirror.patch` | `astrbot/core/star/updater.py`、`star_manager.py` | 插件安装/更新对 GitHub 地址自动加镜像前缀；区分「仓库主页」与「压缩包直链」；暂存目录改用 `makedirs`（**GitHub 直连正常时可不打这条**）|
 | `2026-11-03-05-update-check-guard.patch` | `astrbot/core/zip_updater.py`、`dashboard/api/updates.py` | 更新检查失败不再让进程退出；HTTP 超时 30s → 8s |
 | `2026-11-06-06-openai-payload.patch` | `astrbot/core/provider/sources/openai_source.py` | ① 请求体量探针（`tools` 体积要合并 `extra_body`）② 清理正文残留的 DSML 标记 ③ 历史图片替换成占位文本（每张图每轮重发很贵） |
 | `2026-11-14-07-group-reply-cap.patch` | `astrbot/core/pipeline/result_decorate/stage.py` | 群聊回复最多 2 个气泡：按句号分段会连发 3–4 条，看着像刷屏 |
